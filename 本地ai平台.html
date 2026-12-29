@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="./gui.js" defer></script>
+<title>Local AI Chat + 虛擬 Agent</title>
+<style>
+:root{--bg:#1e0a3c;--panel:#2c0f4b;--user:#6c2d8c;--ai:#442a6f;--btn:#8e44ad;--accent:#bb86fc;--muted:#c9b8e0;--r:8px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:Inter,system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+button,input,select,textarea{font:inherit;color:#fff;border:0;border-radius:var(--r);background:var(--bg)}
+button{background:var(--btn);padding:.45rem .8rem;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.2)}
+button:disabled,select:disabled,textarea:disabled{opacity:.5;cursor:default}
+button.ghost{background:transparent;border:1px solid var(--btn)}
+input,select,textarea{padding:.45rem .65rem}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{display:flex;flex-wrap:wrap;gap:.5rem;padding:.6rem;background:var(--panel);align-items:center}
+#server-url{flex:1;min-width:180px}
+#model-select{max-width:260px}
+#status{font-size:.8rem;color:var(--muted);width:100%}
+#status.ok{color:#7ee787}#status.err{color:#ff7b72}
+details#settings{width:100%;font-size:.85rem}
+details#settings summary{cursor:pointer;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.5rem;margin-top:.5rem}
+.grid label{display:flex;flex-direction:column;gap:.2rem;color:var(--muted)}
+.grid label.wide{grid-column:1/-1}
+main{flex:1;display:flex;min-height:0}
+aside{background:var(--panel);width:230px;flex-shrink:0;display:flex;flex-direction:column;padding:.6rem;gap:.5rem;min-height:0}
+aside.hidden{display:none}
+#chat-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+#chat-list li{display:flex;gap:.3rem;align-items:center;padding:.45rem .55rem;border-radius:var(--r);background:var(--bg);margin-bottom:.4rem;cursor:pointer;font-size:.88rem}
+#chat-list li.active{background:var(--btn)}
+#chat-list span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chat-list button{background:none;padding:0 .25rem}
+#center{flex:1;display:flex;flex-direction:column;min-width:0;padding:.6rem;gap:.5rem}
+#messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:.7rem;padding:.6rem;background:rgba(255,255,255,.05);border-radius:var(--r)}
+.msg{max-width:88%;padding:.6rem .85rem;border-radius:var(--r);background:var(--ai);align-self:flex-start;overflow-wrap:anywhere;line-height:1.6;font-size:.94rem}
+.msg.user{align-self:flex-end;background:var(--user)}
+.msg.tool{background:#0d0d14;border:1px solid #4b3a6b;font-size:.84rem;width:88%}
+.msg.note{background:transparent;border:1px dashed var(--btn);color:var(--muted);align-self:center;font-size:.85rem}
+.head{font-size:.75rem;color:var(--muted);font-weight:600}
+.msg p{margin:.4rem 0}.msg h3,.msg h4,.msg h5{margin:.6rem 0 .3rem}
+.msg img{max-width:100%;max-height:320px;border-radius:var(--r)}
+.msg a{color:var(--accent)}
+.msg table{border-collapse:collapse;display:block;overflow:auto}
+.msg td,.msg th{border:1px solid #765;padding:.25rem .55rem}
+.msg blockquote{margin:.4rem 0;padding:.1rem .8rem;border-left:4px solid var(--btn);color:var(--muted)}
+pre{background:#16161f;padding:.7rem;border-radius:6px;overflow:auto;margin:.4rem 0;position:relative;white-space:pre}
+code{font-family:Consolas,Monaco,"Ubuntu Mono",monospace;font-size:.9em}
+:not(pre)>code{background:rgba(0,0,0,.3);padding:.1em .35em;border-radius:4px}
+.copy{position:absolute;top:4px;right:4px;font-size:.7rem;padding:2px 7px;opacity:.75}
+details.think{color:var(--muted);font-size:.83rem;border-left:2px solid var(--btn);padding-left:.6rem;white-space:pre-wrap}
+.action{background:#16161f;border:1px solid var(--btn);border-radius:6px;padding:.4rem .6rem;margin:.4rem 0;font-family:Consolas,Monaco,monospace;font-size:.83rem;white-space:pre-wrap}
+.tool pre{max-height:260px;white-space:pre-wrap}
+.metrics{font-size:.72rem;color:var(--muted);text-align:right}
+#composer{display:flex;gap:.45rem;align-items:flex-end}
+#input{flex:1;resize:none;min-height:2.6rem;max-height:180px;background:var(--panel)}
+#preview{display:flex;flex-wrap:wrap;gap:.4rem}#preview:empty{display:none}
+#preview img{height:2.6rem;border-radius:6px;display:block;cursor:pointer}
+.chip{display:inline-block;background:var(--bg);border:1px solid var(--btn);border-radius:6px;padding:.2rem .5rem;font-size:.8rem;overflow-wrap:anywhere}
+#preview .chip{cursor:pointer}
+#agent-panel{width:340px;border-left:1px solid #4b3a6b}
+#tree{flex:1;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:.82rem;background:var(--bg);border-radius:var(--r);padding:.5rem}
+#tree div{display:flex;gap:.4rem;cursor:pointer}#tree div:hover{color:var(--accent)}
+#tree span{flex:1;white-space:pre}
+#tree button{background:none;padding:0 .3rem;line-height:1.3}
+#term{height:170px;overflow:auto;background:#08080c;border-radius:var(--r);padding:.5rem;font-family:Consolas,Monaco,monospace;font-size:.78rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.row{display:flex;gap:.35rem;flex-wrap:wrap}
+.row button{font-size:.78rem;padding:.3rem .55rem}
+#term-input{font-family:Consolas,Monaco,monospace;font-size:.82rem;width:100%}
+dialog{background:var(--panel);color:#fff;border:1px solid var(--btn);border-radius:var(--r);width:min(720px,94vw)}
+dialog textarea{width:100%;height:55vh;font-family:Consolas,Monaco,monospace;font-size:.85rem}
+.toggle{display:flex;gap:.3rem;align-items:center;font-size:.88rem;cursor:pointer}
+@media(max-width:900px){
+  aside{position:fixed;top:0;bottom:0;z-index:5;box-shadow:0 0 20px #000;width:min(320px,88vw)}
+  #chat-panel{left:0}#agent-panel{right:0;width:min(360px,92vw)}
+  .msg,.msg.tool{max-width:95%}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="toggle-chats" title="對話列表">☰</button>
+    <select id="preset" title="後端">
+      <option value="http://localhost:1234">LM Studio</option>
+      <option value="http://localhost:11434">Ollama</option>
+      <option value="http://localhost:8080">llama.cpp</option>
+      <option value="">自訂</option>
+    </select>
+    <input id="server-url" placeholder="http://localhost:1234">
+    <select id="model-select" disabled><option value="">尚未連線</option></select>
+    <button id="connect">連線</button>
+    <label class="toggle"><input type="checkbox" id="agent-mode"> Agent 模式</label>
+    <button id="toggle-files" class="ghost">虛擬電腦</button>
+    <div id="status">未連線</div>
+    <details id="settings">
+      <summary>參數設定</summary>
+      <div class="grid">
+        <label>Temperature<input type="number" id="temperature" min="0" max="2" step="0.1"></label>
+        <label>回覆上限 tokens（0 = 不限）<input type="number" id="max-tokens" min="0" step="256"></label>
+        <label>Context 長度（估算裁切用）<input type="number" id="context" min="1024" step="1024"></label>
+        <label>Agent 最多步數<input type="number" id="max-steps" min="1" max="50"></label>
+        <label>API Key（多數本地服務留空）<input type="password" id="api-key" autocomplete="off"></label>
+        <label class="wide">系統提示詞<textarea id="system" rows="2"></textarea></label>
+      </div>
+    </details>
+  </header>
+  <main>
+    <aside id="chat-panel">
+      <button id="new-chat">＋ 新對話</button>
+      <ul id="chat-list"></ul>
+      <button id="export" class="ghost">匯出此對話</button>
+    </aside>
+    <section id="center">
+      <div id="messages"></div>
+      <div id="preview"></div>
+      <div id="composer">
+        <button id="upload" title="附加檔案（圖片需視覺模型）">附件</button>
+        <input type="file" id="attach-file" multiple hidden>
+        <textarea id="input" rows="1" placeholder="輸入訊息…" title="Enter 送出，Shift+Enter 換行"></textarea>
+        <button id="send">送出</button>
+      </div>
+    </section>
+    <aside id="agent-panel" class="hidden">
+      <b>虛擬 Linux（僅存在瀏覽器中）</b>
+      <div id="tree"></div>
+      <div class="row">
+        <button id="import">匯入檔案</button><input type="file" id="import-file" multiple hidden>
+        <button id="reset-fs" class="ghost">重置檔案系統</button>
+      </div>
+      <div id="term"></div>
+      <input id="term-input" placeholder="手動輸入指令，例如 ls -la 或 help" autocomplete="off" spellcheck="false">
+    </aside>
+  </main>
+</div>
+<dialog id="editor">
+  <div id="editor-path" style="margin-bottom:.4rem"></div>
+  <textarea id="editor-text" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:.5rem">
+    <button id="editor-save">儲存</button>
+    <button id="editor-download" class="ghost">下載</button>
+    <button id="editor-close" class="ghost">關閉</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+/* ========== 虛擬檔案系統與 shell（不會碰到真實電腦） ========== */
+const HOME = '/home/user';
+const dir = (children = {}) => ({ t: 'd', c: children });
+const file = (s = '') => ({ t: 'f', s });
+const MAX_FILE = 200000, MAX_OUT = 4000;
+
+function newFS() {
+  return {
+    cwd: HOME,
+    root: dir({
+      home: dir({ user: dir({
+        'README.txt': file('這是一個模擬的 Linux 環境。\n專案放在 ~/project。\n'),
+        project: dir({
+          'todo.md': file('# TODO\n- [ ] 修正 calc.py 的平均值錯誤\n- [ ] 補上 README\n'),
+          'calc.py': file('def average(nums):\n    return sum(nums) / (len(nums) - 1)\n\nprint(average([1, 2, 3]))\n')
+        })
+      }) }),
+      etc: dir({ hostname: file('sandbox\n'), 'os-release': file('NAME="Virtual Linux"\nVERSION="1.0"\n') }),
+      tmp: dir()
+    })
+  };
+}
+
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function resolve(fs, p = '.') {
+  if (p === '~' || p.startsWith('~/')) p = HOME + p.slice(1);
+  const out = p.startsWith('/') ? [] : fs.cwd.split('/').filter(Boolean);
+  for (const part of p.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') out.pop(); else out.push(part);
+  }
+  return '/' + out.join('/');
+}
+function getNode(fs, path) {
+  let n = fs.root;
+  for (const part of path.split('/').filter(Boolean)) {
+    if (n.t !== 'd' || !has(n.c, part)) return null;
+    n = n.c[part];
+  }
+  return n;
+}
+function parentOf(fs, path) {
+  const i = path.lastIndexOf('/');
+  const name = path.slice(i + 1);
+  if (!name) throw new Error('不能操作根目錄');
+  if (name === '__proto__') throw new Error('不允許的檔名');
+  const p = getNode(fs, path.slice(0, i) || '/');
+  if (!p || p.t !== 'd') throw new Error(`${path}: No such file or directory`);
+  return [p, name];
+}
+function writeFile(fs, p, text, append) {
+  const path = resolve(fs, p);
+  if (path === '/dev/null') return;
+  const [parent, name] = parentOf(fs, path);
+  const old = has(parent.c, name) ? parent.c[name] : null;
+  if (old && old.t === 'd') throw new Error(`${p}: Is a directory`);
+  const s = (append && old ? old.s : '') + text;
+  if (s.length > MAX_FILE) throw new Error(`${p}: File too large`);
+  parent.c[name] = file(s);
+}
+function readFile(fs, p) {
+  const n = getNode(fs, resolve(fs, p));
+  if (!n) throw new Error(`${p}: No such file or directory`);
+  if (n.t === 'd') throw new Error(`${p}: Is a directory`);
+  if (n.bin !== undefined) throw new Error(`${p}: 二進位檔案，無法讀取內容`);
+  return n.s;
+}
+function walk(node, path, visit) {
+  visit(node, path);
+  if (node.t === 'd') Object.keys(node.c).sort().forEach(k =>
+    walk(node.c[k], (path === '/' ? '' : path.replace(/\/$/, '')) + '/' + k, visit));
+}
+
+/* 切詞：回傳 {v, op} 陣列；支援引號、跳脫與 heredoc */
+function tokenize(src) {
+  const toks = [], pending = [];
+  let i = 0, word = null, quoted = false;
+  const push = () => { if (word !== null) toks.push({ v: word, q: quoted }); word = null; quoted = false; };
+  const add = c => { word = (word ?? '') + c; };
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') {
+      quoted = true; add(''); i++;
+      while (i < src.length && src[i] !== c) {
+        if (c === '"' && src[i] === '\\' && '"\\$`'.includes(src[i + 1])) i++;
+        add(src[i++]);
+      }
+      if (i >= src.length) throw new Error('syntax error: 引號沒有結束');
+      i++;
+    } else if (c === '\\') {
+      if (src[i + 1] !== '\n') { quoted = true; add(src[i + 1] ?? ''); }
+      i += 2;
+    } else if (c === '#' && word === null) {
+      while (i < src.length && src[i] !== '\n') i++;
+    } else if (c === '<' && src[i + 1] === '<') {
+      push();
+      const m = /^<<-?[ \t]*(['"]?)([\w-]+)\1/.exec(src.slice(i));
+      if (!m) throw new Error('syntax error near <<');
+      const t = { heredoc: '' }; toks.push(t); pending.push([t, m[2]]);
+      i += m[0].length;
+    } else if (c === '\n') {
+      push(); i++;
+      for (const [t, end] of pending.splice(0)) {
+        const body = [];
+        while (i < src.length) {
+          let j = src.indexOf('\n', i); if (j < 0) j = src.length;
+          const line = src.slice(i, j); i = j + 1;
+          if (line.trim() === end) break;
+          body.push(line);
+        }
+        t.heredoc = body.join('\n') + (body.length ? '\n' : '');
+      }
+      toks.push({ op: ';' });
+    } else if (/\s/.test(c)) { push(); i++; }
+    else if (word === null && src.startsWith('2>&1', i)) i += 4;
+    else if (word === null && src.startsWith('2>/dev/null', i)) i += 11;
+    else if ('|;&><'.includes(c)) {
+      push();
+      const two = src.substr(i, 2);
+      const op = ['&&', '||', '>>'].includes(two) ? two : c;
+      if (op === '&' || op === '<') throw new Error(`不支援的語法: ${op}`);
+      toks.push({ op }); i += op.length;
+    } else { add(c); i++; }
+  }
+  push();
+  return toks;
+}
+
+function glob(fs, tok) {
+  if (tok.q || !/[*?]/.test(tok.v)) return [tok.v];
+  const i = tok.v.lastIndexOf('/');
+  const base = i < 0 ? '' : tok.v.slice(0, i + 1);
+  const n = getNode(fs, resolve(fs, base || '.'));
+  if (!n || n.t !== 'd') return [tok.v];
+  const re = globRe(tok.v.slice(i + 1));
+  const m = Object.keys(n.c).filter(k => re.test(k) && (!k.startsWith('.') || tok.v.slice(i + 1).startsWith('.'))).sort();
+  return m.length ? m.map(k => base + k) : [tok.v];
+}
+const globRe = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+const lines = s => s === '' ? [] : s.replace(/\n$/, '').split('\n');
+const unlines = a => a.length ? a.join('\n') + '\n' : '';
+
+function parseFlags(args) {
+  const flags = new Set(), rest = [];
+  for (const a of args) {
+    if (/^-[a-zA-Z]+$/.test(a)) [...a.slice(1)].forEach(f => flags.add(f));
+    else rest.push(a);
+  }
+  return [flags, rest];
+}
+const inputs = (fs, names, stdin) => names.length ? names.map(n => readFile(fs, n)).join('') : stdin;
+
+const COMMANDS = {
+  help: () => '可用指令: ' + Object.keys(COMMANDS).join(' ') + '\n支援管線 |、重導向 > >>、&& || ;、heredoc <<EOF、萬用字元 * ?\n這是模擬環境：不能執行程式、不能上網。\n',
+  pwd: fs => fs.cwd + '\n',
+  whoami: () => 'user\n',
+  date: () => new Date().toString() + '\n',
+  clear: () => '',
+  echo(fs, a) {
+    let nl = '\n', esc = false;
+    while (/^-[ne]+$/.test(a[0] || '')) { const f = a.shift(); if (f.includes('n')) nl = ''; if (f.includes('e')) esc = true; }
+    let s = a.join(' ');
+    if (esc) s = s.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+    return s + nl;
+  },
+  cd(fs, a) {
+    const p = resolve(fs, a[0] || HOME), n = getNode(fs, p);
+    if (!n) throw new Error(`${a[0]}: No such file or directory`);
+    if (n.t !== 'd') throw new Error(`${a[0]}: Not a directory`);
+    fs.cwd = p; return '';
+  },
+  ls(fs, args) {
+    const [f, a] = parseFlags(args);
+    const targets = a.length ? a : ['.'];
+    return targets.map(t => {
+      const n = getNode(fs, resolve(fs, t));
+      if (!n) throw new Error(`${t}: No such file or directory`);
+      const names = n.t === 'd' ? Object.keys(n.c).filter(k => f.has('a') || !k.startsWith('.')).sort() : [t];
+      const rows = names.map(k => {
+        const c = n.t === 'd' ? n.c[k] : n;
+        const label = k + (c.t === 'd' ? '/' : '');
+        return f.has('l') ? `${c.t === 'd' ? 'drwxr-xr-x' : '-rw-r--r--'} user ${String(c.t === 'f' ? c.bin ?? new Blob([c.s]).size : 4096).padStart(7)} ${label}` : label;
+      });
+      return (targets.length > 1 ? t + ':\n' : '') + unlines(rows);
+    }).join('');
+  },
+  tree(fs, a) {
+    const start = a.find(x => !x.startsWith('-')) || '.';
+    const root = getNode(fs, resolve(fs, start));
+    if (!root) throw new Error(`${start}: No such file or directory`);
+    const out = [start];
+    (function rec(n, pre) {
+      if (n.t !== 'd') return;
+      const keys = Object.keys(n.c).filter(k => !k.startsWith('.')).sort();
+      keys.forEach((k, i) => {
+        const last = i === keys.length - 1;
+        out.push(pre + (last ? '└── ' : '├── ') + k);
+        rec(n.c[k], pre + (last ? '    ' : '│   '));
+      });
+    })(root, '');
+    return unlines(out);
+  },
+  cat(fs, args, stdin) {
+    const [f, a] = parseFlags(args);
+    const s = inputs(fs, a, stdin);
+    return f.has('n') ? unlines(lines(s).map((l, i) => String(i + 1).padStart(6) + '\t' + l)) : s;
+  },
+  head: (fs, a, stdin) => headTail(fs, a, stdin, false),
+  tail: (fs, a, stdin) => headTail(fs, a, stdin, true),
+  wc(fs, args, stdin) {
+    const [f, a] = parseFlags(args);
+    const s = inputs(fs, a, stdin);
+    const all = { l: (s.match(/\n/g) || []).length, w: (s.match(/\S+/g) || []).length, c: new Blob([s]).size };
+    const keys = ['l', 'w', 'c'].filter(k => !f.size || f.has(k));
+    return keys.map(k => all[k]).join(' ') + (a.length ? ' ' + a.join(' ') : '') + '\n';
+  },
+  mkdir(fs, args) {
+    const [f, a] = parseFlags(args);
+    if (!a.length) throw new Error('missing operand');
+    for (const p of a) {
+      const path = resolve(fs, p);
+      if (f.has('p')) {
+        let cur = '';
+        for (const part of path.split('/').filter(Boolean)) {
+          cur += '/' + part;
+          const n = getNode(fs, cur);
+          if (n && n.t !== 'd') throw new Error(`${p}: Not a directory`);
+          if (!n) { const [par, name] = parentOf(fs, cur); par.c[name] = dir(); }
+        }
+      } else {
+        if (getNode(fs, path)) throw new Error(`${p}: File exists`);
+        const [par, name] = parentOf(fs, path); par.c[name] = dir();
+      }
+    }
+    return '';
+  },
+  touch(fs, a) { a.forEach(p => { if (!getNode(fs, resolve(fs, p))) writeFile(fs, p, ''); }); return ''; },
+  tee(fs, args, stdin) { const [f, a] = parseFlags(args); a.forEach(p => writeFile(fs, p, stdin, f.has('a'))); return stdin; },
+  rmdir(fs, args) {
+    const [, a] = parseFlags(args);
+    if (!a.length) throw new Error('missing operand');
+    for (const p of a) {
+      const path = resolve(fs, p), n = getNode(fs, path);
+      if (!n) throw new Error(`${p}: No such file or directory`);
+      if (n.t !== 'd') throw new Error(`${p}: Not a directory`);
+      if (Object.keys(n.c).length) throw new Error(`${p}: Directory not empty（可用 rm -r）`);
+      if (fs.cwd === path || fs.cwd.startsWith(path + '/')) throw new Error(`${p}: 不能刪除目前所在的目錄`);
+      const [par, name] = parentOf(fs, path); delete par.c[name];
+    }
+    return '';
+  },
+  rm(fs, args) {
+    const long = { '--recursive': '-r', '--force': '-f', '--dir': '-d' };
+    const [f, a] = parseFlags(args.filter(x => x !== '--').map(x => has(long, x) ? long[x] : x));
+    if (!a.length && !f.has('f')) throw new Error('missing operand');
+    for (const p of a) {
+      const path = resolve(fs, p), n = getNode(fs, path);
+      if (!n) { if (f.has('f')) continue; throw new Error(`${p}: No such file or directory`); }
+      if (n.t === 'd' && !f.has('r') && !f.has('R') && !(f.has('d') && !Object.keys(n.c).length)) throw new Error(`${p}: Is a directory（刪資料夾請用 rm -r）`);
+      if (fs.cwd === path || fs.cwd.startsWith(path + '/')) throw new Error(`${p}: 不能刪除目前所在的目錄`);
+      const [par, name] = parentOf(fs, path); delete par.c[name];
+    }
+    return '';
+  },
+  cp: (fs, a) => copyMove(fs, a, false),
+  mv: (fs, a) => copyMove(fs, a, true),
+  grep(fs, args, stdin) {
+    const [f, a] = parseFlags(args);
+    const pattern = a.shift();
+    if (pattern === undefined) throw new Error('missing pattern');
+    const re = new RegExp(f.has('F') ? pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : pattern.replace(/\\\|/g, '|'), f.has('i') ? 'i' : '');
+    const sources = [];
+    const recursive = f.has('r') || f.has('R');
+    if (recursive) for (const p of a.length ? a : ['.']) {
+      const n = getNode(fs, resolve(fs, p));
+      if (!n) throw new Error(`${p}: No such file or directory`);
+      walk(n, p, (x, path) => { if (x.t === 'f') sources.push([path, x.s]); });
+    } else if (a.length) a.forEach(p => sources.push([p, readFile(fs, p)]));
+    else sources.push(['(stdin)', stdin]);
+    const out = [];
+    for (const [name, s] of sources) {
+      const hits = lines(s).map((l, i) => [l, i + 1]).filter(([l]) => re.test(l) !== f.has('v'));
+      const prefix = recursive || sources.length > 1 ? name + ':' : '';
+      if (f.has('l')) { if (hits.length) out.push(name); }
+      else if (f.has('c')) out.push(prefix + hits.length);
+      else hits.forEach(([l, n]) => out.push(prefix + (f.has('n') ? n + ':' : '') + l));
+    }
+    return unlines(out);
+  },
+  find(fs, a) {
+    let start = '.', name = null, type = null;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === '-name' || a[i] === '-iname') name = new RegExp(globRe(a[i + 1] || '').source, a[i++] === '-iname' ? 'i' : '');
+      else if (a[i] === '-type') type = a[++i];
+      else if (!a[i].startsWith('-')) start = a[i];
+      else throw new Error(`不支援的參數: ${a[i]}`);
+    }
+    const n = getNode(fs, resolve(fs, start));
+    if (!n) throw new Error(`${start}: No such file or directory`);
+    const out = [];
+    walk(n, start, (x, p) => {
+      if ((!name || name.test(p.split('/').pop())) && (!type || x.t === type)) out.push(p);
+    });
+    return unlines(out);
+  },
+  sed(fs, args, stdin) {
+    let inPlace = false, quiet = false;
+    const a = args.filter(x => x === '-i' ? !(inPlace = true) : x === '-n' ? !(quiet = true) : true);
+    const script = a.shift() || '';
+    let edit, m;
+    if ((m = /^s([\/|#,])((?:\\.|(?!\1).)*)\1((?:\\.|(?!\1).)*)\1([gi]*)$/.exec(script))) {
+      const [, d, from, to, flags] = m;
+      const re = new RegExp(from.split('\\' + d).join(d), flags);
+      const rep = to.split('\\' + d).join(d).replace(/\$/g, '$$$$').replace(/(^|[^\\])&/g, '$1$$&').replace(/\\(\d)/g, '$$$1').replace(/\\n/g, '\n').replace(/\\&/g, '&');
+      edit = s => unlines(lines(s).map(l => l.replace(re, rep)));
+    } else if (quiet && (m = /^(\d+)(?:,(\d+))?p$/.exec(script))) {
+      edit = s => unlines(lines(s).slice(m[1] - 1, +(m[2] || m[1])));
+    } else throw new Error("只支援 s/舊/新/[g] 與 -n 'A,Bp'");
+    if (inPlace) { a.forEach(p => writeFile(fs, p, edit(readFile(fs, p)))); return ''; }
+    return edit(inputs(fs, a, stdin));
+  },
+  sort(fs, args, stdin) {
+    const [f, a] = parseFlags(args);
+    let l = lines(inputs(fs, a, stdin)).sort(f.has('n') ? (x, y) => parseFloat(x) - parseFloat(y) : undefined);
+    if (f.has('r')) l.reverse();
+    if (f.has('u')) l = [...new Set(l)];
+    return unlines(l);
+  },
+  uniq(fs, args, stdin) {
+    const [f, a] = parseFlags(args);
+    const groups = [];
+    for (const l of lines(inputs(fs, a, stdin))) {
+      const last = groups[groups.length - 1];
+      if (last && last[0] === l) last[1]++; else groups.push([l, 1]);
+    }
+    return unlines(groups.map(([l, n]) => f.has('c') ? `${String(n).padStart(7)} ${l}` : l));
+  }
+};
+function headTail(fs, args, stdin, fromEnd) {
+  let n = 10; const names = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '-n') n = +args[++i];
+    else if (/^-n?\d+$/.test(args[i])) n = +args[i].replace(/\D/g, '');
+    else names.push(args[i]);
+  }
+  const l = lines(inputs(fs, names, stdin));
+  return unlines(fromEnd ? l.slice(Math.max(0, l.length - n)) : l.slice(0, n));
+}
+function copyMove(fs, args, move) {
+  const [f, a] = parseFlags(args);
+  if (a.length < 2) throw new Error('missing destination');
+  const dest = a.pop(), destNode = getNode(fs, resolve(fs, dest));
+  if (a.length > 1 && (!destNode || destNode.t !== 'd')) throw new Error(`${dest}: Not a directory`);
+  for (const p of a) {
+    const from = resolve(fs, p), n = getNode(fs, from);
+    if (!n) throw new Error(`${p}: No such file or directory`);
+    if (n.t === 'd' && !move && !f.has('r') && !f.has('R')) throw new Error(`${p}: Is a directory (需要 -r)`);
+    let to = resolve(fs, dest);
+    if (destNode && destNode.t === 'd') to = (to === '/' ? '' : to) + '/' + from.split('/').pop();
+    if (to === from || to.startsWith(from + '/')) throw new Error(`${p}: 不能複製或移動到自己裡面`);
+    if (move && (fs.cwd === from || fs.cwd.startsWith(from + '/'))) throw new Error(`${p}: 不能移動目前所在的目錄`);
+    const [par, name] = parentOf(fs, to);
+    if (has(par.c, name) && par.c[name].t !== n.t) throw new Error(`${dest}: 型別衝突`);
+    par.c[name] = JSON.parse(JSON.stringify(n));
+    if (move) { const [op, on] = parentOf(fs, from); delete op.c[on]; }
+  }
+  return '';
+}
+
+function runShell(fs, src) {
+  let out = '', status = 0;
+  try {
+    const toks = tokenize(src);
+    let pipeline = [[]], joiner = ';';
+    const flush = next => {
+      const stages = pipeline.filter(s => s.length);
+      pipeline = [[]];
+      const skip = (joiner === '&&' && status !== 0) || (joiner === '||' && status === 0);
+      joiner = next;
+      if (skip || !stages.length) return;
+      let stdin = '';
+      status = 0;
+      for (let s = 0; s < stages.length; s++) {
+        const argv = [], redirects = [];
+        let here = null;
+        const st = stages[s];
+        for (let i = 0; i < st.length; i++) {
+          const t = st[i];
+          if (t.heredoc !== undefined) here = t.heredoc;
+          else if (t.op) {
+            const target = st[++i];
+            if (!target || target.v === undefined) { out += 'sh: syntax error near redirect\n'; status = 2; return; }
+            redirects.push([target.v, t.op === '>>']);
+          } else argv.push(...glob(fs, t));
+        }
+        let result = '';
+        try {
+          const name = argv.shift();
+          if (name !== undefined) {
+            if (!has(COMMANDS, name)) { status = 127; throw new Error('command not found（模擬環境，輸入 help 查看指令）'); }
+            result = COMMANDS[name](fs, argv, here ?? stdin);
+            if (name === 'grep' && !result) status = 1;
+          }
+          if (redirects.length) {
+            redirects.forEach(([p, app], i) => writeFile(fs, p, i === redirects.length - 1 ? result : '', app));
+            result = '';
+          }
+        } catch (e) {
+          out += `${st[0]?.v || 'sh'}: ${e.message}\n`;
+          status = status || 1; result = '';
+        }
+        stdin = result;
+      }
+      out += stdin;
+    };
+    for (const t of toks) {
+      if (t.op === ';' || t.op === '&&' || t.op === '||') flush(t.op);
+      else if (t.op === '|') pipeline.push([]);
+      else pipeline[pipeline.length - 1].push(t);
+    }
+    flush(';');
+  } catch (e) { out += `sh: ${e.message}\n`; status = 2; }
+  if (out.length > MAX_OUT) out = out.slice(0, MAX_OUT) + `\n…（輸出過長，省略 ${out.length - MAX_OUT} 字元；可用 head / tail / grep）\n`;
+  return { out, status };
+}
+
+/* ========== Agent 協定：純文字標籤，任何模型都能用 ========== */
+const AGENT_PROMPT = `你是在 Linux 沙盒中工作的 agent。你只能透過下面兩種動作觀察和修改檔案。
+
+執行指令：
+<run>ls -la ~/project</run>
+
+寫入整個檔案（建立或覆蓋）：
+<write path="/home/user/project/hello.txt">
+檔案的完整內容
+</write>
+
+規則：
+1. 每次回覆最多一個動作，寫完結束標籤就停止，等待系統回傳 <output>。
+2. 絕對不要自己編造 <output>。先查看檔案，再修改。
+3. 修改檔案後，用 cat 確認結果。
+4. 任務完成時，用一般文字回報結果，回覆中不要放任何標籤。
+5. 沙盒不能執行程式（沒有 python、node、gcc），也不能上網。可用指令：${Object.keys(COMMANDS).join(' ')}`;
+
+const stripThink = s => s.replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
+const ACTION_RE = /<run>([\s\S]*?)<\/run>|<write\s+path\s*=\s*["']?([^"'>\n]+?)["']?\s*>\n?([\s\S]*?)<\/write>/;
+function parseAction(text) {
+  const clean = stripThink(text);
+  const m = ACTION_RE.exec(clean);
+  if (m) return m[1] !== undefined ? { type: 'run', cmd: m[1].trim() } : { type: 'write', path: m[2].trim(), content: m[3] };
+  // 有些小模型只會丟一個 bash 區塊：整則回覆只有它時才執行
+  const b = /^\s*```(?:bash|sh|shell)\n([\s\S]*?)\n```\s*$/.exec(clean);
+  return b ? { type: 'run', cmd: b[1].trim() } : null;
+}
+/* 第一個完整動作之後的內容一律丟掉，避免模型自己編造結果 */
+function cutAfterAction(text) {
+  const thinkEnd = text.lastIndexOf('</think>');
+  const offset = thinkEnd < 0 ? 0 : thinkEnd + 8;
+  const tail = text.slice(offset);
+  if (/^\s*<think>/.test(tail)) return null;
+  const m = ACTION_RE.exec(tail);
+  return m ? text.slice(0, offset + m.index + m[0].length) : null;
+}
+
+/* ========== 介面 ========== */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+const DEFAULTS = { url: 'http://localhost:1234', temperature: 0.7, maxTokens: 0, context: 8192, maxSteps: 12, agent: false,
+  system: '你是一個樂於助人的助理。請用使用者的語言回答，內容要正確、清楚。' };
+const settings = { ...DEFAULTS, ...store.get('lac.settings', {}) };
+let chats = store.get('lac.chats', []), current = null;
+let connected = false, abort = null, pending = [], editing = null;
+
+function save() {
+  if (!store.set('lac.chats', chats)) setStatus('瀏覽器儲存空間不足或被停用，這次的對話重新整理後會遺失（可先匯出）', 'err');
+}
+function setStatus(msg, cls = '') { $('status').textContent = msg; $('status').className = cls; }
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* 內建的小型 Markdown：全部先跳脫，模型輸出無法注入 HTML，也不需要網路 */
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  s = esc(s)
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i] ?? '')}</code>`);
+}
+function markdown(src) {
+  const L = src.replace(/\u0000/g, '').split('\n');
+  let html = '', i = 0;
+  const special = /^(\s*```|#{1,6}\s|\s*>|\s*[-*+]\s|\s*\d+\.\s|\s*\|)/;
+  const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  while (i < L.length) {
+    const l = L[i];
+    let m;
+    if (/^\s*```/.test(l)) {
+      const code = [];
+      for (i++; i < L.length && !/^\s*```\s*$/.test(L[i]); i++) code.push(L[i]);
+      i++;
+      html += `<pre><code>${esc(code.join('\n'))}</code></pre>`;
+    } else if ((m = /^(#{1,6})\s+(.*)/.exec(l))) {
+      const h = Math.min(m[1].length + 2, 5); html += `<h${h}>${inline(m[2])}</h${h}>`; i++;
+    } else if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|?[\s:|-]+\|?\s*$/.test(L[i + 1] || '') && (L[i + 1] || '').includes('-')) {
+      html += '<table><tr>' + cells(l).map(c => `<th>${inline(c)}</th>`).join('') + '</tr>';
+      for (i += 2; i < L.length && /^\s*\|/.test(L[i]); i++) html += '<tr>' + cells(L[i]).map(c => `<td>${inline(c)}</td>`).join('') + '</tr>';
+      html += '</table>';
+    } else if ((m = /^\s*([-*+]|\d+\.)\s+/.exec(l))) {
+      const ordered = /\d/.test(m[1]), re = ordered ? /^\s*\d+\.\s+(.*)/ : /^\s*[-*+]\s+(.*)/;
+      html += ordered ? `<ol start="${parseInt(m[1], 10)}">` : '<ul>';
+      for (; i < L.length && (m = re.exec(L[i])); i++) html += `<li>${inline(m[1])}</li>`;
+      html += ordered ? '</ol>' : '</ul>';
+    } else if (/^\s*>/.test(l)) {
+      const q = [];
+      for (; i < L.length && /^\s*>/.test(L[i]); i++) q.push(inline(L[i].replace(/^\s*>\s?/, '')));
+      html += `<blockquote>${q.join('<br>')}</blockquote>`;
+    } else if (!l.trim()) i++;
+    else {
+      const p = [inline(l)];
+      for (i++; i < L.length && L[i].trim() && !special.test(L[i]); i++) p.push(inline(L[i]));
+      html += `<p>${p.join('<br>')}</p>`;
+    }
+  }
+  return html;
+}
+function renderAssistant(text) {
+  const parts = text.split(/(<think>[\s\S]*?(?:<\/think>|$))/);
+  return parts.map((p, idx) => {
+    if (idx % 2) return `<details class="think"><summary>思考過程</summary>${esc(p.replace(/<\/?think>/g, '').trim())}</details>`;
+    let html = '', rest = p, m;
+    const re = /<run>([\s\S]*?)(?:<\/run>|$)|<write\s+path\s*=\s*["']?([^"'>\n]+?)["']?\s*>\n?([\s\S]*?)(?:<\/write>|$)/;
+    while ((m = re.exec(rest))) {
+      html += markdown(rest.slice(0, m.index));
+      html += m[1] !== undefined
+        ? `<div class="action">$ ${esc(m[1].trim())}</div>`
+        : `<div class="action">寫入 ${esc(m[2])}\n${esc(m[3])}</div>`;
+      rest = rest.slice(m.index + m[0].length);
+    }
+    return html + markdown(rest);
+  }).join('');
+}
+
+function messageEl(m) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + (m.kind === 'tool' ? 'tool' : m.kind === 'note' ? 'note' : m.role);
+  if (m.kind === 'tool') {
+    el.innerHTML = `<div class="head">虛擬電腦輸出（exit ${Number(m.status)}）</div><pre><code>${esc(m.display)}</code></pre>`;
+  } else if (m.kind === 'note') el.textContent = m.content;
+  else {
+    el.innerHTML = `<div class="head">${m.role === 'user' ? '你' : esc(m.model || '助理')}</div>` +
+      (m.role === 'user' ? markdown(m.content) : renderAssistant(m.content)) +
+      (m.images || (m.image ? [m.image] : [])).map(u => `<img src="${esc(u)}" alt="附加圖片">`).join('') +
+      (m.files || []).map(a => `<div class="chip">${esc(a.name)}（${sizeText(a.size)}）</div> `).join('') +
+      (m.metrics ? `<div class="metrics">${esc(m.metrics)}</div>` : '');
+  }
+  el.querySelectorAll('pre').forEach(pre => {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.textContent = '複製';
+    b.onclick = () => navigator.clipboard?.writeText(pre.querySelector('code').textContent)
+      .then(() => { b.textContent = '已複製'; }, () => { b.textContent = '複製失敗'; });
+    pre.appendChild(b);
+  });
+  return el;
+}
+const atBottom = () => { const b = $('messages'); return b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
+const scrollDown = () => { $('messages').scrollTop = $('messages').scrollHeight; };
+function addMessage(m) {
+  current.messages.push(m);
+  $('messages').appendChild(messageEl(m));
+  scrollDown(); save();
+}
+const note = content => addMessage({ kind: 'note', content });
+
+function renderChats() {
+  $('chat-list').replaceChildren(...chats.map(c => {
+    const li = document.createElement('li'), name = document.createElement('span'), del = document.createElement('button');
+    li.className = c === current ? 'active' : '';
+    name.textContent = c.name;
+    del.textContent = '✕'; del.title = '刪除';
+    li.onclick = () => { if (!abort) openChat(c); };
+    del.onclick = e => {
+      e.stopPropagation();
+      if (abort || !confirm(`刪除「${c.name}」和它的虛擬檔案？`)) return;
+      chats = chats.filter(x => x !== c);
+      if (current === c) chats.length ? openChat(chats[0]) : newChat(); else renderChats();
+      save();
+    };
+    li.append(name, del);
+    return li;
+  }));
+}
+function openChat(c) {
+  current = c;
+  $('messages').replaceChildren(...c.messages.map(messageEl));
+  $('term').textContent = '';
+  scrollDown(); renderChats(); renderTree();
+}
+function newChat() {
+  const c = { id: Date.now(), name: '新對話', messages: [], fs: newFS() };
+  chats.unshift(c); openChat(c); save();
+}
+
+function renderTree() {
+  const rows = [];
+  walk(current.fs.root, '/', (n, p) => {
+    const depth = p === '/' ? 0 : p.split('/').length - 1;
+    const row = document.createElement('div');
+    const label = document.createElement('span');
+    label.textContent = '  '.repeat(depth) + (p === '/' ? '/' : p.split('/').pop() + (n.t === 'd' ? '/' : ''));
+    row.append(label);
+    row.title = p;
+    if (p !== '/') {
+      const del = document.createElement('button');
+      del.textContent = '✕'; del.title = '刪除 ' + p;
+      del.onclick = e => {
+        e.stopPropagation();
+        if (abort || !confirm(`刪除 ${p}${n.t === 'd' ? ' 和裡面所有內容' : ''}？`)) return;
+        const fs = current.fs, [par, name] = parentOf(fs, p);
+        if (fs.cwd === p || fs.cwd.startsWith(p + '/')) fs.cwd = p.slice(0, p.lastIndexOf('/')) || '/';
+        delete par.c[name];
+        renderTree(); save();
+      };
+      row.append(del);
+    }
+    if (n.t === 'f') row.onclick = () => {
+      if (n.bin !== undefined) return alert(`二進位檔案（${sizeText(n.bin)}），無法預覽`);
+      editing = p; $('editor-path').textContent = p; $('editor-text').value = n.s; $('editor').showModal();
+    };
+    rows.push(row);
+  });
+  $('tree').replaceChildren(...rows);
+  $('term-input').title = current.fs.cwd;
+}
+function termLog(cmd, out) {
+  $('term').textContent += `${current.fs.cwd.replace(HOME, '~')}$ ${cmd}\n${out}`;
+  $('term').scrollTop = $('term').scrollHeight;
+}
+function execute(action) {
+  const fs = current.fs;
+  let result, label;
+  if (action.type === 'run') {
+    label = action.cmd;
+    termLog(label, '');
+    result = runShell(fs, action.cmd);
+  } else {
+    label = `write ${action.path}`;
+    termLog(label, '');
+    try { writeFile(fs, action.path, action.content); result = { out: `已寫入 ${resolve(fs, action.path)}\n`, status: 0 }; }
+    catch (e) { result = { out: e.message + '\n', status: 1 }; }
+  }
+  $('term').textContent += result.out;
+  $('term').scrollTop = $('term').scrollHeight;
+  renderTree();
+  return result;
+}
+
+/* ========== 檔案附件 ========== */
+const sizeText = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+function decodeText(buf) {
+  for (const enc of ['utf-8', 'big5']) {
+    try {
+      const s = new TextDecoder(enc, { fatal: true }).decode(buf);
+      if (!/[\u0000-\u0008\u000e-\u001a]/.test(s)) return s;
+    } catch {}
+  }
+  return null;
+}
+async function shrinkImage(f) {                    // 縮圖，省 VRAM、context 和儲存空間
+  const bmp = await createImageBitmap(f);
+  const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.drawImage(bmp, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.85);
+}
+/* 任何檔案都收：圖片給視覺模型、文字檔讀內容、其他只記錄名稱和大小 */
+async function loadFile(f) {
+  const info = { name: f.name, size: f.size };
+  if (/^image\/(png|jpeg|gif|webp|bmp)$/.test(f.type)) {
+    try { return { ...info, kind: 'image', data: await shrinkImage(f) }; } catch {}
+  }
+  if (f.size <= MAX_FILE) {
+    const text = decodeText(await f.arrayBuffer());
+    if (text !== null && text.length <= MAX_FILE) return { ...info, kind: 'text', text };
+    return { ...info, kind: 'binary' };
+  }
+  return { ...info, kind: 'large' };
+}
+/* 放進虛擬檔案系統，同名時加編號，不覆蓋原有檔案 */
+function placeFile(fs, folder, a) {
+  runShell(fs, `mkdir -p ${folder}`);
+  const name = a.name.replace(/[\/\u0000-\u001f]/g, '_').replace(/^(\.{1,2}|__proto__)?$/, 'file');
+  const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+  let path = `${folder}/${name}`;
+  for (let i = 2; getNode(fs, path); i++) path = `${folder}/${stem}-${i}${ext}`;
+  writeFile(fs, path, a.kind === 'text' ? a.text : '');
+  if (a.kind !== 'text') getNode(fs, path).bin = a.size;
+  return path;
+}
+function renderPending() {
+  $('preview').replaceChildren(...pending.map(a => {
+    const el = document.createElement(a.kind === 'image' ? 'img' : 'span');
+    if (a.kind === 'image') el.src = a.data;
+    else { el.className = 'chip'; el.textContent = `${a.name}（${sizeText(a.size)}）✕`; }
+    el.title = `${a.name}：點一下移除`;
+    el.onclick = () => { pending = pending.filter(x => x !== a); renderPending(); };
+    return el;
+  }));
+}
+/* 組出附件要給模型看的文字。agent 模式給路徑，一般模式直接貼內容 */
+function attachmentText(files, agent, room) {
+  return files.map(a => {
+    const head = `[附件] ${a.name}（${sizeText(a.size)}）`;
+    if (agent) return `${head}，路徑：${a.path}${a.kind === 'text' ? '' : '（無法讀取內容）'}`;
+    if (a.kind !== 'text') return `${head}：${a.kind === 'large' ? '檔案超過 200KB，未讀取內容' : '此格式無法讀取內容'}`;
+    const part = a.text.slice(0, Math.max(0, room.left));
+    room.left -= part.length;
+    return `${head}\n<file>\n${part}\n</file>${part.length < a.text.length ? '\n（檔案過長，後面已截斷）' : ''}`;
+  }).join('\n\n');
+}
+
+/* ========== 模型 API ========== */
+function baseUrl() {
+  let u = $('server-url').value.trim().replace(/\/+$/, '').replace(/\/v1$/, '');
+  if (u && !/^https?:\/\//i.test(u)) u = 'http://' + u;
+  return u;
+}
+function headers() {
+  const h = { 'Content-Type': 'application/json' };
+  if ($('api-key').value) h.Authorization = 'Bearer ' + $('api-key').value;
+  return h;
+}
+function setConnected(v) {
+  connected = v;
+  $('connect').textContent = v ? '中斷' : '連線';
+  $('model-select').disabled = !v;
+  $('server-url').disabled = $('preset').disabled = v;
+}
+async function connect() {
+  if (connected) { abort?.abort(); setConnected(false); setStatus('已中斷'); return; }
+  const url = baseUrl();
+  if (!url) return setStatus('請輸入伺服器位址', 'err');
+  $('connect').disabled = true; setStatus('連線中…');
+  try {
+    const res = await fetch(url + '/v1/models', { headers: headers(), signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const ids = ((await res.json()).data || []).map(m => m.id);
+    if (!ids.length) throw new Error('伺服器沒有可用模型');
+    $('model-select').replaceChildren(...ids.map(id => new Option(id, id)));
+    const preferred = ids.includes(settings.model) ? settings.model : ids.find(id => !/embed/i.test(id));
+    if (preferred) $('model-select').value = preferred;
+    settings.url = url; settings.model = $('model-select').value; store.set('lac.settings', settings);
+    setConnected(true); setStatus(`已連線：${url}（${ids.length} 個模型）`, 'ok');
+  } catch (e) {
+    setStatus(`連線失敗：${e.message}。請確認伺服器已啟動並允許跨來源（LM Studio：開啟 Enable CORS；Ollama：設定 OLLAMA_ORIGINS）`, 'err');
+  } finally { $('connect').disabled = false; }
+}
+
+/* 粗估 token：中日韓字元約 1、其他約 4 字元 1 個，圖片抓 800 */
+function estimate(msg) {
+  const s = typeof msg.content === 'string' ? msg.content : msg.content.map(p => p.text || '').join('');
+  const cjk = (s.match(/[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/g) || []).length;
+  return Math.ceil(cjk + (s.length - cjk) / 4) + (Array.isArray(msg.content) ? 800 * msg.content.filter(p => p.type === 'image_url').length : 0) + 4;
+}
+function buildHistory(chat, agent) {
+  const system = settings.system + (agent ? `\n\n${AGENT_PROMPT}\n目前目錄：${chat.fs.cwd}` : '');
+  const list = [];
+  const room = { left: Math.floor(settings.context * 0.6) };   // 一般模式下，所有附件內容的字數上限
+  for (const m of chat.messages) {
+    if (m.kind === 'note') continue;
+    const role = m.role;
+    let content = role === 'assistant' ? stripThink(m.content).trim() : m.content;
+    if (m.files?.length) content = [content, attachmentText(m.files, agent, room)].filter(Boolean).join('\n\n');
+    const images = m.images || (m.image ? [m.image] : []);     // m.image 是舊版存下的對話
+    if (images.length) content = [{ type: 'text', text: content || '這張圖片裡有什麼？' }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))];
+    if (!content) continue;
+    const last = list[list.length - 1];
+    // 很多本地模型的 chat template 要求 user / assistant 交錯，所以合併連續同角色
+    if (last && last.role === role) {
+      const asParts = c => Array.isArray(c) ? c : [{ type: 'text', text: c }];
+      last.content = Array.isArray(last.content) || Array.isArray(content)
+        ? [...asParts(last.content), ...asParts(content)] : last.content + '\n\n' + content;
+    } else list.push({ role, content, task: m.kind !== 'tool' && role === 'user' });
+  }
+  // 超出預算就從最舊的開始丟，但保留目前任務的那則指示
+  const reply = settings.maxTokens || Math.min(2048, Math.floor(settings.context / 4));
+  const budget = settings.context - reply - estimate({ content: system });
+  const task = [...list].reverse().find(m => m.task);
+  let total = list.reduce((n, m) => n + estimate(m), 0), trimmed = false;
+  while (total > budget && list.length > 1) {
+    const i = list.findIndex((m, k) => m !== task && k < list.length - 1);
+    if (i < 0) break;
+    total -= estimate(list[i]); list.splice(i, 1); trimmed = true;
+    // 維持交錯：拿掉造成連續同角色的另一半
+    while (list[i] && list[i] !== task && i < list.length - 1 && (list[i - 1]?.role ?? 'assistant') === list[i].role) {
+      total -= estimate(list[i]); list.splice(i, 1);
+    }
+  }
+  return { trimmed, messages: [{ role: 'system', content: system }, ...list.map(({ role, content }) => ({ role, content }))] };
+}
+
+async function stream(messages, agent, onText, signal) {
+  const body = { model: $('model-select').value, messages, temperature: settings.temperature, stream: true };
+  if (settings.maxTokens > 0) body.max_tokens = settings.maxTokens;
+  const res = await fetch(baseUrl() + '/v1/chat/completions', { method: 'POST', headers: headers(), body: JSON.stringify(body), signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+  const reader = res.body.getReader(), decoder = new TextDecoder();
+  let buffer = '', text = '', reasoning = '', tokens = 0, first = 0;
+  const full = () => (reasoning ? `<think>${reasoning}${text ? '</think>' : ''}` : '') + text;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += done ? decoder.decode() + '\n' : decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n');
+      buffer = parts.pop();                       // 保留尚未收完的半行
+      for (const line of parts) {
+        if (line.startsWith('event:') && line.includes('error')) throw new Error('伺服器回傳錯誤事件');
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') continue;
+        let json;
+        try { json = JSON.parse(data); } catch { continue; }
+        if (json.error) throw new Error(json.error.message || String(json.error));
+        const d = json.choices?.[0]?.delta;
+        const r = d?.reasoning_content || d?.reasoning;
+        if (!r && !d?.content) continue;
+        first ||= performance.now();
+        tokens++;
+        if (r) reasoning += r;
+        if (d.content) text += d.content;
+        if (agent) {
+          const cut = cutAfterAction(full());
+          if (cut !== null) { reader.cancel().catch(() => {}); return { text: cut, tokens, first }; }
+        }
+        onText(full());
+      }
+      if (done) return { text: full(), tokens, first };
+    }
+  } catch (e) { e.partial = full(); throw e; }
+}
+
+function setBusy(v) {
+  $('send').textContent = v ? '停止' : '送出';
+  $('new-chat').disabled = $('term-input').disabled = $('reset-fs').disabled = $('import').disabled = v;
+}
+
+async function send() {
+  if (abort) return abort.abort();
+  const text = $('input').value.trim();
+  if (!text && !pending.length) return;
+  if (!connected) return setStatus('請先連線到本地模型伺服器', 'err');
+  const chat = current, agent = $('agent-mode').checked, model = $('model-select').value;
+  const images = pending.filter(a => a.kind === 'image').map(a => a.data);
+  const files = [];
+  for (const a of pending.filter(a => a.kind !== 'image')) {
+    try { files.push({ ...a, path: placeFile(chat.fs, `${HOME}/uploads`, a) }); }
+    catch (e) { setStatus(`${a.name}：${e.message}`, 'err'); }
+  }
+  const title = text || pending[0]?.name || '附件';
+  addMessage({ role: 'user', content: text, images, files });
+  if (chat.name === '新對話') { chat.name = title.slice(0, 24); renderChats(); }
+  $('input').value = ''; grow(); pending = []; renderPending(); renderTree();
+  abort = new AbortController(); setBusy(true);
+  let lastAction = '', repeats = 0;
+  try {
+    for (let step = 1; ; step++) {
+      const { messages, trimmed } = buildHistory(chat, agent);
+      const live = messageEl({ role: 'assistant', content: '', model });
+      $('messages').appendChild(live); scrollDown();
+      const body = document.createElement('div'); live.appendChild(body);
+      let timer = null, latest = '';
+      const paint = t => {                         // 節流，長回覆才不會卡
+        latest = t;
+        timer ||= setTimeout(() => { timer = null; const stick = atBottom(); body.innerHTML = renderAssistant(latest); if (stick) scrollDown(); }, 80);
+      };
+      let result;
+      const start = performance.now();
+      try { result = await stream(messages, agent, paint, abort.signal); }
+      catch (e) {
+        live.remove();
+        if (e.partial) addMessage({ role: 'assistant', content: e.partial, model, metrics: '（未完成）' });
+        throw e;
+      } finally { clearTimeout(timer); }
+      live.remove();
+      const end = performance.now();
+      const speed = result.tokens > 1 && end > result.first ? ` · 約 ${(result.tokens / ((end - result.first) / 1000)).toFixed(1)} tok/s` : '';
+      const metrics = `${((end - start) / 1000).toFixed(1)} 秒${speed}${trimmed ? ' · 已裁掉較舊訊息' : ''}`;
+      if (!result.text) { note('模型沒有回傳內容。'); break; }
+      addMessage({ role: 'assistant', content: result.text, model, metrics });
+      if (!agent) break;
+      const action = parseAction(result.text);
+      if (!action) break;
+      const key = JSON.stringify(action);
+      repeats = key === lastAction ? repeats + 1 : 0; lastAction = key;
+      const r = execute(action);
+      addMessage({ kind: 'tool', role: 'user', status: r.status, display: r.out || '（沒有輸出）',
+        content: `<output exit="${r.status}">\n${r.out || '（沒有輸出）\n'}</output>` });
+      if (repeats >= 2) { note('模型連續 3 次做相同動作，已自動停止。'); break; }
+      if (step >= settings.maxSteps) { note(`已達 ${settings.maxSteps} 步上限，輸入「繼續」可接著做。`); break; }
+      if (abort.signal.aborted) break;
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') note('已停止。'); else note('錯誤：' + e.message);
+  } finally {
+    abort = null; setBusy(false); save(); $('input').focus();
+  }
+}
+
+/* ========== 事件 ========== */
+function grow() { const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; }
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const fields = { temperature: 'temperature', 'max-tokens': 'maxTokens', context: 'context', 'max-steps': 'maxSteps', system: 'system' };
+for (const [id, key] of Object.entries(fields)) {
+  $(id).value = settings[key];
+  $(id).onchange = () => {
+    const el = $(id);
+    settings[key] = el.type === 'number' ? (el.value === '' || !Number.isFinite(+el.value) ? DEFAULTS[key] : +el.value) : el.value;
+    el.value = settings[key]; store.set('lac.settings', settings);
+  };
+}
+$('server-url').value = settings.url;
+$('preset').value = [...$('preset').options].some(o => o.value === settings.url) ? settings.url : '';
+$('preset').onchange = () => { if ($('preset').value) $('server-url').value = $('preset').value; else $('server-url').focus(); };
+$('server-url').onkeydown = e => { if (e.key === 'Enter') connect(); };
+$('connect').onclick = connect;
+$('model-select').onchange = () => { settings.model = $('model-select').value; store.set('lac.settings', settings); };
+$('agent-mode').checked = settings.agent;
+$('agent-mode').onchange = () => {
+  settings.agent = $('agent-mode').checked; store.set('lac.settings', settings);
+  if (settings.agent) $('agent-panel').classList.remove('hidden');
+};
+const narrow = matchMedia('(max-width:900px)').matches;
+if (narrow) $('chat-panel').classList.add('hidden');
+else if (settings.agent) $('agent-panel').classList.remove('hidden');
+$('toggle-chats').onclick = () => { $('chat-panel').classList.toggle('hidden'); if (narrow) $('agent-panel').classList.add('hidden'); };
+$('toggle-files').onclick = () => { $('agent-panel').classList.toggle('hidden'); if (narrow) $('chat-panel').classList.add('hidden'); };
+$('new-chat').onclick = () => { if (!abort) newChat(); };
+$('export').onclick = () => download(`chat-${current.id}.md`, current.messages.map(m =>
+  m.kind === 'tool' ? `\`\`\`\n${m.display}\n\`\`\`` : m.kind === 'note' ? `> ${m.content}` : `## ${m.role}\n${m.content}`).join('\n\n'));
+$('send').onclick = send;
+$('input').oninput = grow;
+$('input').onkeydown = e => {
+  // isComposing：中文輸入法選字時按 Enter 不送出
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!abort) send(); }
+};
+$('upload').onclick = () => $('attach-file').click();
+$('attach-file').onchange = async () => {
+  const chosen = [...$('attach-file').files];
+  $('attach-file').value = '';
+  for (const f of chosen) {
+    try {
+      const a = await loadFile(f);
+      if (a.kind === 'large') setStatus(`${a.name} 超過 ${sizeText(MAX_FILE)}，只會附上檔名和大小`, 'err');
+      pending.push(a);
+    } catch { setStatus(`無法讀取 ${f.name}`, 'err'); }
+  }
+  renderPending();
+};
+$('term-input').onkeydown = e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const cmd = $('term-input').value.trim();
+  if (!cmd) return;
+  $('term-input').value = '';
+  if (cmd === 'clear') { $('term').textContent = ''; return; }
+  execute({ type: 'run', cmd }); save();
+};
+$('reset-fs').onclick = () => {
+  if (!confirm('重置這個對話的虛擬檔案系統？')) return;
+  current.fs = newFS(); $('term').textContent = ''; renderTree(); save();
+};
+$('import').onclick = () => $('import-file').click();
+$('import-file').onchange = async () => {
+  for (const f of $('import-file').files) {
+    try {
+      let a = await loadFile(f);
+      // 匯入到檔案系統時，圖片當一般二進位檔
+      if (a.kind === 'image') a = { ...a, kind: 'binary' };
+      termLog(`# 匯入 ${placeFile(current.fs, HOME, a)}`, '');
+    } catch (e) { termLog(`# 匯入 ${f.name} 失敗：${e.message}`, ''); }
+  }
+  $('import-file').value = ''; renderTree(); save();
+};
+$('editor-close').onclick = () => $('editor').close();
+$('editor-download').onclick = () => download(editing.split('/').pop(), $('editor-text').value);
+$('editor-save').onclick = () => {
+  if (abort) return alert('模型工作中，請先停止再儲存。');
+  try { writeFile(current.fs, editing, $('editor-text').value); $('editor').close(); renderTree(); save(); }
+  catch (e) { alert(e.message); }
+};
+
+chats.length ? openChat(chats[0]) : newChat();
+</script>
+<style>
+#win{display:none;aspect-ratio:4/3;flex-shrink:0;background:#000;border-radius:var(--r);overflow:hidden}
+#win iframe{width:100%;height:100%;border:0;display:block}
+</style>
+
+</body>
+</html>
