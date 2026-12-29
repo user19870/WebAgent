@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="./gui.js" defer></script>
 <title>Local AI Chat + 虛擬 Agent</title>
+
 <style>
 :root{--bg:#1e0a3c;--panel:#2c0f4b;--user:#6c2d8c;--ai:#442a6f;--btn:#8e44ad;--accent:#bb86fc;--muted:#c9b8e0;--r:8px}
 *{box-sizing:border-box}
@@ -619,7 +620,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
 const DEFAULTS = { url: 'http://localhost:1234', temperature: 0.7, maxTokens: 0, context: 8192, maxSteps: 12, agent: false,
-  system: '' };
+  system: '你是一個樂於助人的助理。請用使用者的語言回答，內容要正確、清楚。' };
 const settings = { ...DEFAULTS, ...store.get('lac.settings', {}) };
 let chats = store.get('lac.chats', []), current = null;
 let connected = false, abort = null, pending = [], editing = null;
