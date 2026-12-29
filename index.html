@@ -619,7 +619,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
 const DEFAULTS = { url: 'http://localhost:1234', temperature: 0.7, maxTokens: 0, context: 8192, maxSteps: 12, agent: false,
-  system: '你是一個樂於助人的助理。請用使用者的語言回答，內容要正確、清楚。' };
+  system: '' };
 const settings = { ...DEFAULTS, ...store.get('lac.settings', {}) };
 let chats = store.get('lac.chats', []), current = null;
 let connected = false, abort = null, pending = [], editing = null;
