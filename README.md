@@ -12,16 +12,16 @@ This project began as a modified version of an existing single-file chat prototy
 
 ### Key Modifications & Extensions
 
-- Frontend & state management (`本地ai平台.html`): removed mandatory external CDN dependencies in favor of built-in Markdown rendering, chat persistence, context trimming, and per-chat virtual filesystems
+- Frontend & state management (`index.html`): removed mandatory external CDN dependencies in favor of built-in Markdown rendering, chat persistence, context trimming, and per-chat virtual filesystems
 - API adaptation (`api.js`): added cloud provider presets, per-origin API key storage, and endpoint/parameter compatibility handling
 - Commands & canvas GUI (`gui.js`): expanded virtual shell commands and added a `render` canvas runner backed by a sandboxed `<iframe>` and `OffscreenCanvas` Worker[cite: 1, 2, 3, 4]
 
 ## Project Structure
 
-- `本地ai平台.html`: main UI, chat streaming, virtual filesystem, and Agent loop
+- `index.html`: main UI, chat streaming, virtual filesystem, and Agent loop
 - `api.js`: cloud provider list, API key handling, and `fetch` adapter
 - `gui.js`: extra shell commands and canvas window sandbox
-- `index.html`: earlier reference prototype (omit from public deployment if kept only for comparison)[cite: 1, 2, 3, 4]
+- `fork_from_thisFile.html`: earlier reference prototype (omit from public deployment if kept only for comparison)[cite: 1, 2, 3, 4]
 
 ## Security & Usage Notice
 
