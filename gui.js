@@ -206,7 +206,7 @@ function frameMain(source) {
       const r = cv.getBoundingClientRect();
       if (kind === 'pointerdown') { down = true; cv.focus(); cv.setPointerCapture(e.pointerId); }
       else if (kind !== 'pointermove') down = false;
-      worker.postMessage({ type: 'mouse', kind, down, x: (e.clientX - r.left) * 320 / r.width, y: (e.clientY - r.top) * 240 / r.height });
+      worker.postMessage({ type: 'mouse', kind, down, x: (e.clientX - r.left) * 1920 / r.width, y: (e.clientY - r.top) * 1080 / r.height });
     });
   }
   for (const kind of ['keydown', 'keyup']) {
@@ -229,17 +229,36 @@ function show(v) {
   gui = v;
   $('term').style.display = v ? 'none' : '';
   win.style.display = v ? 'block' : 'none';
-  toggle.textContent = v ? '終端' : '視窗';
+  toggle.textContent = v ? '退出視窗' : '視窗';
 }
-function stop() { frame = null; win.replaceChildren(); }
-toggle.onclick = () => show(!gui);
+function stop() {
+  if (document.fullscreenElement === win) document.exitFullscreen().catch(() => {});
+  frame = null;
+  win.replaceChildren();
+}
+toggle.onclick = async () => {
+  if (document.fullscreenElement === win) {
+    await document.exitFullscreen().catch(() => {});
+    show(false);
+    return;
+  }
+  if (!gui) show(true);
+  try {
+    await win.requestFullscreen();
+  } catch (e) {
+    console.error('無法進入全螢幕：', e);
+  }
+};
+win.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement !== win && gui) show(false);
+});
 
 function start(src) {
   stop();
   code = src; logs = [];
   const html = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'">
 <style>html,body{margin:0;height:100%}canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}</style>
-<canvas width="320" height="240" tabindex="0"></canvas>
+<canvas width="1920" height="1080" tabindex="0"></canvas>
 <script>(${frameMain})(${JSON.stringify(`(${workerMain})()`)})<\/script>`;
   frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');   // 碰不到主頁面和 localStorage
