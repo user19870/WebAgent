@@ -11,16 +11,16 @@
 
 ### 主要修改與擴充範圍
 
-- 前端與狀態管理（`本地ai平台.html`）：移除對外部 CDN 的強制依賴，改用內建 Markdown 渲染、對話持久化、上下文裁切與每個對話獨立的虛擬檔案系統
+- 前端與狀態管理（`index.html`）：移除對外部 CDN 的強制依賴，改用內建 Markdown 渲染、對話持久化、上下文裁切與每個對話獨立的虛擬檔案系統
 - API 適配（`api.js`）：新增常見雲端供應商預設選項、依 origin 分隔保存 API Key 的機制，以及部分端點／參數相容處理
 - 指令與畫布 GUI（`gui.js`）：擴充虛擬 Shell 指令集，並透過 `sandbox` `<iframe>` 與 `OffscreenCanvas` Worker 提供 `render` 畫布執行環境[cite: 1, 2, 3, 4]
 
 ## 檔案結構
 
-- `本地ai平台.html`：主介面、聊天串流、虛擬檔案系統與 Agent 迴圈
+- `index.html`：主介面、聊天串流、虛擬檔案系統與 Agent 迴圈
 - `api.js`：雲端供應商清單、API Key 管理與 `fetch` 轉接層
 - `gui.js`：額外 Shell 指令與畫布視窗沙盒
-- `index.html`：早期參考原型檔（若僅作對照可不對外部署）[cite: 1, 2, 3, 4]
+- `fork_from_thisFile.html`：早期參考原型檔（若僅作對照可不對外部署）[cite: 1, 2, 3, 4]
 
 ## 安全與使用聲明
 
